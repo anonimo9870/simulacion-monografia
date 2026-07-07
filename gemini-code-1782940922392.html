@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulación: Probabilidad de No Adyacencia</title>
+    <style>
+        :root {
+            --bg-color: #0f3822; /* Verde tapete */
+            --panel-bg: #1a5235;
+            --text-main: #f0f4f8;
+            --accent: #f39c12;
+            --success: #2ecc71;
+            --danger: #e74c3c;
+            --card-bg: #ffffff;
+            --card-text: #2c3e50;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 1000px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--accent);
+            margin-bottom: 5px;
+        }
+
+        p.description {
+            text-align: center;
+            font-size: 0.95em;
+            color: #bdc3c7;
+            margin-bottom: 30px;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .stat-box {
+            background-color: var(--panel-bg);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .stat-box h3 {
+            margin: 0 0 10px 0;
+            font-size: 1em;
+            color: #bdc3c7;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: var(--accent);
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background-color: var(--accent);
+            color: #fff;
+            border: none;
+            padding: 12px 24px;
+            font-size: 1em;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        button:hover {
+            background-color: #d68910;
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.btn-danger {
+            background-color: var(--danger);
+        }
+        button.btn-danger:hover {
+            background-color: #c0392b;
+        }
+
+        .board-container {
+            background-color: var(--panel-bg);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .board-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .board-header h2 {
+            margin: 0;
+            font-size: 1.2em;
+        }
+
+        .status-badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        .status-success { background-color: var(--success); color: #fff; }
+        .status-fail { background-color: var(--danger); color: #fff; }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+            gap: 8px;
+            max-height: 500px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            color: var(--card-text);
+            border-radius: 5px;
+            padding: 10px 5px;
+            text-align: center;
+            font-size: 0.85em;
+            font-weight: bold;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            aspect-ratio: 2/3;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            transition: transform 0.2s;
+            border: 2px solid transparent;
+        }
+
+        .card.oro { color: #d35400; }
+        .card.copa { color: #c0392b; }
+        .card.espada { color: #2980b9; }
+        .card.basto { color: #27ae60; }
+
+        /* Resaltar cartas adyacentes iguales */
+        .card.conflict {
+            border-color: var(--danger);
+            background-color: #fadbd8;
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-3px); }
+            50% { transform: translateX(3px); }
+            75% { transform: translateX(-3px); }
+            100% { transform: translateX(0); }
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-color); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Simulación de Cartas Españolas</h1>
+    <p class="description">Probabilidad de que en un mazo doble (96 cartas) no existan cartas idénticas adyacentes.</p>
+
+    <div class="dashboard">
+        <div class="stat-box">
+            <h3>Intentos (N)</h3>
+            <div class="stat-value" id="val-intentos">0</div>
+        </div>
+        <div class="stat-box">
+            <h3>Éxitos</h3>
+            <div class="stat-value" id="val-exitos" style="color: var(--success);">0</div>
+        </div>
+        <div class="stat-box">
+            <h3>Probabilidad Estimada</h3>
+            <div class="stat-value" id="val-prob">0.0000</div>
+        </div>
+        <div class="stat-box">
+            <h3>Teórica (1/e)</h3>
+            <div class="stat-value" id="val-teorica">0.3679</div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button onclick="runSimulation(1)">Ejecutar 1 vez</button>
+        <button onclick="runSimulation(1000)">Ejecutar 1,000 veces</button>
+        <button id="btn-auto" onclick="toggleAuto()">Simulación Continua</button>
+        <button class="btn-danger" onclick="resetStats()">Reiniciar</button>
+    </div>
+
+    <div class="board-container">
+        <div class="board-header">
+            <h2>Última Secuencia Generada (96 Cartas)</h2>
+            <div id="last-status" class="status-badge" style="display: none;"></div>
+        </div>
+        <div class="cards-grid" id="cards-grid">
+            </div>
+    </div>
+</div>
+
+<script>
+    // Configuración del mazo
+    const suits = ['Oros', 'Copas', 'Espadas', 'Bastos'];
+    const cssSuits = ['oro', 'copa', 'espada', 'basto'];
+    const values = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    
+    let baseDeck = [];
+    
+    // Generar un mazo simple de 48 cartas
+    for (let i = 0; i < suits.length; i++) {
+        for (let v of values) {
+            baseDeck.push({
+                id: `${v}-${suits[i]}`,
+                value: v,
+                suit: suits[i],
+                css: cssSuits[i],
+                label: `${v}<br>${suits[i][0]}` // Ej: 1 O, 12 C
+            });
+        }
+    }
+
+    // Variables globales de estado
+    let stats = { total: 0, success: 0 };
+    let autoInterval = null;
+
+    // Elementos del DOM
+    const elIntentos = document.getElementById('val-intentos');
+    const elExitos = document.getElementById('val-exitos');
+    const elProb = document.getElementById('val-prob');
+    const elCardsGrid = document.getElementById('cards-grid');
+    const elLastStatus = document.getElementById('last-status');
+    const btnAuto = document.getElementById('btn-auto');
+
+    // Algoritmo de Fisher-Yates para mezclar arreglos
+    function shuffle(array) {
+        let currentIndex = array.length, randomIndex;
+        while (currentIndex !== 0) {
+            randomIndex = Math.floor(Math.random() * currentIndex);
+            currentIndex--;
+            [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+        }
+        return array;
+    }
+
+    // Lógica principal de un intento
+    function runSingleTrial() {
+        // Crear el mazo doble y mezclarlo
+        let deck = [...baseDeck, ...baseDeck];
+        shuffle(deck);
+
+        let isSuccess = true;
+        let conflictIndices = new Set();
+
+        // Verificar adyacencias
+        for (let i = 0; i < deck.length - 1; i++) {
+            if (deck[i].id === deck[i+1].id) {
+                isSuccess = false;
+                conflictIndices.add(i);
+                conflictIndices.add(i+1);
+            }
+        }
+
+        return { deck, isSuccess, conflictIndices };
+    }
+
+    // Función para ejecutar múltiples intentos
+    function runSimulation(times) {
+        let lastTrial;
+        for (let i = 0; i < times; i++) {
+            lastTrial = runSingleTrial();
+            stats.total++;
+            if (lastTrial.isSuccess) stats.success++;
+        }
+        
+        updateDashboard();
+        renderBoard(lastTrial);
+    }
+
+    // Actualizar los números en la interfaz
+    function updateDashboard() {
+        elIntentos.textContent = stats.total.toLocaleString();
+        elExitos.textContent = stats.success.toLocaleString();
+        
+        const prob = stats.total === 0 ? 0 : (stats.success / stats.total);
+        elProb.textContent = prob.toFixed(4);
+    }
+
+    // Dibujar las cartas de la última simulación
+    function renderBoard(trialResult) {
+        elCardsGrid.innerHTML = ''; // Limpiar grilla
+
+        // Actualizar etiqueta de estado
+        elLastStatus.style.display = 'block';
+        if (trialResult.isSuccess) {
+            elLastStatus.textContent = "ÉXITO (Sin adyacencias)";
+            elLastStatus.className = "status-badge status-success";
+        } else {
+            elLastStatus.textContent = "FRACASO (Cartas juntas)";
+            elLastStatus.className = "status-badge status-fail";
+        }
+
+        // Crear elementos HTML de las cartas
+        trialResult.deck.forEach((card, index) => {
+            const cardDiv = document.createElement('div');
+            let classes = `card ${card.css}`;
+            if (trialResult.conflictIndices.has(index)) {
+                classes += ' conflict';
+            }
+            cardDiv.className = classes;
+            cardDiv.innerHTML = card.label;
+            elCardsGrid.appendChild(cardDiv);
+        });
+    }
+
+    // Controlar simulación automática
+    function toggleAuto() {
+        if (autoInterval) {
+            clearInterval(autoInterval);
+            autoInterval = null;
+            btnAuto.textContent = "Simulación Continua";
+            btnAuto.style.backgroundColor = "var(--accent)";
+        } else {
+            // Ejecutar tandas de 100 simulaciones cada 50ms para no congelar el navegador
+            autoInterval = setInterval(() => {
+                runSimulation(100);
+            }, 50);
+            btnAuto.textContent = "Detener Simulación";
+            btnAuto.style.backgroundColor = "var(--danger)";
+        }
+    }
+
+    // Reiniciar estadísticas
+    function resetStats() {
+        if (autoInterval) toggleAuto(); // Detener si está corriendo
+        stats = { total: 0, success: 0 };
+        updateDashboard();
+        elCardsGrid.innerHTML = '';
+        elLastStatus.style.display = 'none';
+    }
+
+    // Inicializar interfaz
+    updateDashboard();
+</script>
+</body>
+</html>
